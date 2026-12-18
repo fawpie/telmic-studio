@@ -1,7 +1,7 @@
 {
   "name": "telmic-studio",
-  "version": "1.0.0",
-  "description": "Free, open-source low-latency Android phone microphone, DeepFilterNet3 AI noise suppression & pro studio DSP mixer for Windows.",
+  "version": "1.1.0",
+  "description": "Free, open-source low-latency Android phone microphone, DeepFilterNet3 48 kHz AI denoiser, pro DSP mixer, multi-track audio editor & MP4 toolbox for Windows.",
   "author": "fawpie",
   "license": "MIT",
   "homepage": "https://github.com/fawpie/telmic-studio",

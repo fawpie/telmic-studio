@@ -17,6 +17,7 @@ import {
   Mic,
   MonitorSpeaker,
   Radio,
+  RefreshCw,
   Smartphone,
   Sparkles,
   Volume2,
@@ -36,6 +37,9 @@ interface MixerPanelProps {
   onToggleSystemAudio: (enabled: boolean) => void;
   onUpdateBus: (id: 'B1' | 'A1' | 'REC', patch: Partial<BusState>) => void;
   onOpenVbWizard: () => void;
+  onRefreshDevices: () => void;
+  pcMicError?: string;
+  recording?: boolean;
 }
 
 export const MixerPanel: React.FC<MixerPanelProps> = ({
@@ -51,10 +55,19 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
   onToggleSystemAudio,
   onUpdateBus,
   onOpenVbWizard,
+  onRefreshDevices,
+  pcMicError,
+  recording,
 }) => {
   const { t } = useI18n();
-  const inputDevices = devices.filter((d) => d.kind === 'audioinput');
+  // Sort real physical microphones first, putting virtual VB-CABLE loopback inputs last
+  const inputDevices = [...devices.filter((d) => d.kind === 'audioinput')].sort(
+    (a, b) => Number(a.isVbCable) - Number(b.isVbCable)
+  );
   const outputDevices = devices.filter((d) => d.kind === 'audiooutput');
+  const monitorOutputDevices = [...outputDevices].sort(
+    (a, b) => Number(a.isVbCable) - Number(b.isVbCable)
+  );
   const hasVbCable = outputDevices.some((d) => d.isVbCable);
 
   const channelMeta: Record<
@@ -91,14 +104,23 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
     <aside className="mixer-pane">
       <div className="section-header">
         <span>{t.mixer.inputs}</span>
-        <button
-          className={`btn btn-xs ${testToneOn ? 'btn-active' : ''}`}
-          onClick={onToggleTestTone}
-          title="180Hz test signal"
-        >
-          <Radio size={11} />
-          <span>{t.mixer.testTone}</span>
-        </button>
+        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <button
+            className="btn btn-xs"
+            onClick={onRefreshDevices}
+            title="Ses cihazlarını yenile (Harici USB / Kulaklık mikrofonu)"
+          >
+            <RefreshCw size={11} />
+          </button>
+          <button
+            className={`btn btn-xs ${testToneOn ? 'btn-active' : ''}`}
+            onClick={onToggleTestTone}
+            title="180Hz test signal"
+          >
+            <Radio size={11} />
+            <span>{t.mixer.testTone}</span>
+          </button>
+        </div>
       </div>
 
       <div className="mixer-grid">
@@ -133,16 +155,26 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
                         onChange={(e) => {
                           const devId = e.target.value;
                           onUpdateChannel('pcMic', { deviceId: devId });
-                          if (ch.active) onTogglePcMic(true, devId);
+                          if (devId) {
+                            // Selecting a PC/External microphone activates it immediately!
+                            onTogglePcMic(true, devId);
+                          } else if (ch.active) {
+                            onTogglePcMic(true, '');
+                          }
                         }}
                       >
                         <option value="">{t.mixer.selectDevice}</option>
                         {inputDevices.map((d) => (
                           <option key={d.deviceId} value={d.deviceId}>
-                            {d.label}
+                            {d.isVbCable ? `[VB] ${d.label}` : d.label}
                           </option>
                         ))}
                       </select>
+                      {pcMicError && (
+                        <div style={{ fontSize: 9.5, color: '#f3a6ad', textAlign: 'center', lineHeight: 1.2 }}>
+                          {pcMicError}
+                        </div>
+                      )}
                     </>
                   )}
 
@@ -371,9 +403,9 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
           onChange={(e) => onUpdateBus('A1', { deviceId: e.target.value })}
         >
           <option value="">Default System Output</option>
-          {outputDevices.map((d) => (
+          {monitorOutputDevices.map((d) => (
             <option key={d.deviceId} value={d.deviceId}>
-              {d.label}
+              {d.isVbCable ? `[VB] ${d.label}` : d.label}
             </option>
           ))}
         </select>
@@ -405,7 +437,9 @@ export const MixerPanel: React.FC<MixerPanelProps> = ({
               <div style={{ fontSize: 10, color: '#697180' }}>{t.mixer.buses.RECSub}</div>
             </div>
           </div>
-          <span style={{ fontSize: 10, color: '#697180', fontWeight: 600 }}>FAZ 3</span>
+          <span style={{ fontSize: 10, color: recording ? '#f08e96' : '#38b27b', fontWeight: 700 }}>
+            {recording ? '● REC' : 'READY'}
+          </span>
         </div>
         <VuMeter db={telemetry.busPeaks.REC} orientation="horizontal" height={8} segments={28} />
       </div>

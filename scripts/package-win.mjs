@@ -70,4 +70,17 @@ if (fs.existsSync(apkSrc)) {
   console.log('[package-win] Bundled TelMicStudio.apk.');
 }
 
+// Bundle FFmpeg for offline Audio Editor / Wide Format Converter / Video-Audio Toolbox
+const ffmpegCandidates = [
+  path.join(root, 'resources', 'ffmpeg', 'ffmpeg.exe'),
+  path.join(root, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe'),
+];
+const ffmpegSrc = ffmpegCandidates.find((p) => fs.existsSync(p));
+if (ffmpegSrc) {
+  const ffmpegOutDir = path.join(appOutDir, 'resources', 'ffmpeg');
+  fs.mkdirSync(ffmpegOutDir, { recursive: true });
+  fs.copyFileSync(ffmpegSrc, path.join(ffmpegOutDir, 'ffmpeg.exe'));
+  console.log('[package-win] Bundled FFmpeg binary.');
+}
+
 console.log(`[package-win] Standalone portable folder ready: ${appOutDir}`);

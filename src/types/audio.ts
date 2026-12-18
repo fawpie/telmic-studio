@@ -246,3 +246,44 @@ export const GRAPHIC_EQ_FREQS = [
   200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
   2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
 ] as const;
+
+export type AudioExportFormat =
+  | 'wav24'
+  | 'wav16'
+  | 'wav32'
+  | 'mp3'
+  | 'flac'
+  | 'm4a'
+  | 'ogg'
+  | 'opus'
+  | 'aiff'
+  | 'wma'
+  | 'webm';
+
+export interface MediaProbeResult {
+  ok: boolean;
+  filePath: string;
+  fileName: string;
+  sizeBytes: number;
+  durationSec: number;
+  sampleRate: number;
+  channels: number;
+  audioCodec: string;
+  videoCodec: string;
+  hasVideo: boolean;
+  hasAudio: boolean;
+  bitrateKbps: number;
+  error?: string;
+}
+
+export interface RecordedTake {
+  id: string;
+  name: string;
+  kind: 'processed' | 'raw';
+  sampleRate: number;
+  left: Float32Array;
+  right: Float32Array;
+  durationSec: number;
+  savedPath?: string;
+  format: AudioExportFormat;
+}

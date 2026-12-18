@@ -1497,5 +1497,62 @@ class TelMicDspRack extends AudioWorkletProcessor {
   }
 }
 
+// =========================================================================
+// PROCESSOR 3: Zero-Glitch Stereo PCM Recorder Tap (Processed + Raw Dual Rec)
+// =========================================================================
+class TelMicRecorderTap extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.recording = false;
+    this.batchSize = 4096;
+    this.bufL = new Float32Array(this.batchSize);
+    this.bufR = new Float32Array(this.batchSize);
+    this.pos = 0;
+
+    this.port.onmessage = (ev) => {
+      const msg = ev.data;
+      if (!msg) return;
+      if (msg.type === 'start') {
+        this.pos = 0;
+        this.recording = true;
+      } else if (msg.type === 'stop') {
+        this.recording = false;
+        if (this.pos > 0) {
+          const outL = this.bufL.slice(0, this.pos);
+          const outR = this.bufR.slice(0, this.pos);
+          this.port.postMessage({ type: 'chunk', left: outL, right: outR }, [outL.buffer, outR.buffer]);
+          this.pos = 0;
+        }
+        this.port.postMessage({ type: 'stopped' });
+      }
+    };
+  }
+
+  process(inputs) {
+    if (!this.recording) return true;
+    const input = inputs[0];
+    if (!input || !input[0]) return true;
+    const inL = input[0];
+    const inR = input[1] || inL;
+    const len = inL.length;
+
+    for (let i = 0; i < len; i++) {
+      this.bufL[this.pos] = inL[i];
+      this.bufR[this.pos] = inR[i];
+      this.pos++;
+      if (this.pos >= this.batchSize) {
+        const outL = this.bufL;
+        const outR = this.bufR;
+        this.port.postMessage({ type: 'chunk', left: outL, right: outR }, [outL.buffer, outR.buffer]);
+        this.bufL = new Float32Array(this.batchSize);
+        this.bufR = new Float32Array(this.batchSize);
+        this.pos = 0;
+      }
+    }
+    return true;
+  }
+}
+
 registerProcessor('telmic-phone-source', TelMicPhoneSource);
 registerProcessor('telmic-dsp-rack', TelMicDspRack);
+registerProcessor('telmic-recorder-tap', TelMicRecorderTap);

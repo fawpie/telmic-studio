@@ -446,5 +446,47 @@ export const EN_TRANSLATIONS: TranslationBundle = {
       whenToUse: 'Keep ON at the very end of the chain (-1.0 dB ceiling is ideal for streaming & recording).',
       techDetail: 'Lookahead (0–5 ms) brickwall limiter clamping output cleanly at the configured dBTP ceiling.',
     },
+    'app.tray': {
+      title: 'Minimize to Background (System Tray)',
+      summary: 'Hides the window into the Windows System Tray while keeping your phone mic, AI denoising, and VB-CABLE live during games and streams.',
+      whenToUse: 'Click whenever you want TelMic Studio running quietly in the background. Closing with X also minimizes here by default.',
+      techDetail: 'Uses Electron Tray + background timer/renderer keepalive so AudioWorklet and TCP/ADB audio stay uninterrupted.',
+    },
+    'editor.recFormat': {
+      title: 'Recording Format Selector',
+      summary: 'Choose the output format for studio recordings (WAV 24-bit, FLAC, MP3, M4A, OGG, OPUS, AIFF, WMA, WebM).',
+      whenToUse: 'Use WAV 24-bit or FLAC for editing and maximum fidelity; pick MP3 320 kbps or M4A for instant sharing.',
+      techDetail: 'Captures lossless Float32 stereo PCM via AudioWorklet and encodes with bundled FFmpeg upon stopping.',
+    },
+    'editor.dualRec': {
+      title: 'Dual Recording (Raw + Processed)',
+      summary: 'Records both your live DSP-processed voice and an untouched Raw backup track simultaneously.',
+      whenToUse: 'Enable on important YouTube or podcast sessions so you always have a clean raw safety take.',
+      techDetail: 'Captures two synchronized TelMicRecorderTap AudioWorklet nodes (pre-DSP and REC bus).',
+    },
+    'editor.aiClean': {
+      title: 'Offline DeepFilterNet3 48 kHz AI Denoise',
+      summary: 'Cleans background fans, hum, and clicks out of any imported audio or video clip using DeepFilterNet3 AI.',
+      whenToUse: 'Ideal for rescuing noisy recordings or cleaning audio extracted from MP4 videos.',
+      techDetail: 'Runs 48 kHz WASM SIMD DeepFilterNet3 offline with exact 1440-sample (30 ms) group-delay alignment.',
+    },
+    'editor.applyLiveDsp': {
+      title: 'Apply Live Studio DSP Chain',
+      summary: 'Renders your entire live Mixer DSP rack (EQ, Compressor, De-Esser, Gate, AI Noise) offline onto the selected clip or region.',
+      whenToUse: 'Use to bake your studio voice profile onto raw takes or imported clips in one click.',
+      techDetail: 'Processes active DspChainConfig stages in order using offline biquads, dynamics, and DeepFilterNet3.',
+    },
+    'editor.silenceCut': {
+      title: 'Smart Auto Silence Remover',
+      summary: 'Automatically detects and cuts long dead pauses between sentences with smooth click-free transitions.',
+      whenToUse: 'Speeds up YouTube narration and podcast editing by removing dead air automatically.',
+      techDetail: '10 ms RMS gate analysis with configurable padding and 12 ms cosine crossfades at splice points.',
+    },
+    'editor.extractToEditor': {
+      title: 'Extract Video Audio into Editor',
+      summary: 'Pulls the soundtrack directly out of any MP4/MKV/MOV video straight onto a timeline track.',
+      whenToUse: 'Clean up a video voiceover with DeepFilterNet3 and EQ, then send it right back to MP4.',
+      techDetail: 'Decodes 48 kHz Stereo Float32 PCM via FFmpeg `-vn -f f32le` pipe.',
+    },
   },
 };

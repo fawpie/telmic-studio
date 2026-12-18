@@ -35,6 +35,19 @@ export class StudioAudioEngine {
 
   private phoneWorklet: AudioWorkletNode | null = null;
   private dspWorklet: AudioWorkletNode | null = null;
+  private recProcessedTap: AudioWorkletNode | null = null;
+  private recRawTap: AudioWorkletNode | null = null;
+  private recSinkMute: GainNode | null = null;
+
+  private recordingActive = false;
+  private recordingDual = false;
+  private recStartTimeMs = 0;
+  private recProcChunksL: Float32Array[] = [];
+  private recProcChunksR: Float32Array[] = [];
+  private recRawChunksL: Float32Array[] = [];
+  private recRawChunksR: Float32Array[] = [];
+  private recProcStopResolve: (() => void) | null = null;
+  private recRawStopResolve: (() => void) | null = null;
 
   private dspInputSum: GainNode | null = null;
   private preEqAnalyser: AnalyserNode | null = null;
@@ -58,6 +71,7 @@ export class StudioAudioEngine {
 
   private elB1: SinkAudioElement | null = null;
   private elA1: SinkAudioElement | null = null;
+  private a1DirectOutGain: GainNode | null = null;
 
   private channels: Partial<Record<MixerChannelId, ChannelNodes>> = {};
 
@@ -263,8 +277,55 @@ export class StudioAudioEngine {
     this.busA1Master.connect(this.busA1Analyser);
     this.busA1Analyser.connect(this.busA1Dest);
 
+    // Direct WebAudio output path for A1 Monitor when using Default System Output
+    // (Eliminates Chromium MediaStreamAudioDestination -> <audio> silent/autoplay dropouts!)
+    this.a1DirectOutGain = ctx.createGain();
+    this.a1DirectOutGain.gain.value = 1;
+    this.busA1Analyser.connect(this.a1DirectOutGain);
+    this.a1DirectOutGain.connect(ctx.destination);
+
     this.busRecMaster.connect(this.busRecAnalyser);
     this.busRecAnalyser.connect(this.busRecDest);
+
+    // Dual-tap AudioWorklet recorders (Processed REC Bus + Pre-DSP Raw Input)
+    this.recSinkMute = ctx.createGain();
+    this.recSinkMute.gain.value = 0;
+    this.recSinkMute.connect(ctx.destination);
+
+    this.recProcessedTap = new AudioWorkletNode(ctx, 'telmic-recorder-tap', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+    this.recProcessedTap.port.onmessage = (ev) => {
+      const m = ev.data;
+      if (m?.type === 'chunk') {
+        this.recProcChunksL.push(m.left);
+        this.recProcChunksR.push(m.right);
+      } else if (m?.type === 'stopped') {
+        this.recProcStopResolve?.();
+        this.recProcStopResolve = null;
+      }
+    };
+    this.busRecMaster.connect(this.recProcessedTap);
+    this.recProcessedTap.connect(this.recSinkMute);
+
+    this.recRawTap = new AudioWorkletNode(ctx, 'telmic-recorder-tap', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+    this.recRawTap.port.onmessage = (ev) => {
+      const m = ev.data;
+      if (m?.type === 'chunk') {
+        this.recRawChunksL.push(m.left);
+        this.recRawChunksR.push(m.right);
+      } else if (m?.type === 'stopped') {
+        this.recRawStopResolve?.();
+        this.recRawStopResolve = null;
+      }
+    };
+    this.recRawTap.connect(this.recSinkMute);
 
     // DSP chain graph
     this.dspInputSum = ctx.createGain();
@@ -281,6 +342,7 @@ export class StudioAudioEngine {
     this.dspToRec = ctx.createGain();
 
     this.dspInputSum.connect(this.preEqAnalyser);
+    if (this.recRawTap) this.dspInputSum.connect(this.recRawTap);
     this.preEqAnalyser.connect(this.dspWorklet);
     this.dspWorklet.connect(this.postEqAnalyser);
     this.postEqAnalyser.connect(this.dspToB1);
@@ -331,14 +393,18 @@ export class StudioAudioEngine {
     // Wire Phone Worklet into 'phone' channel
     this.phoneWorklet.connect(this.channels.phone!.inputGain);
 
-    // Create output audio elements for B1 (Virtual Mic) & A1 (Headphone Monitor)
+    // Create DOM-attached hidden output audio elements for B1 (Virtual Mic) & A1 (custom setSinkId Headphone Monitor)
     this.elB1 = document.createElement('audio') as SinkAudioElement;
     this.elB1.autoplay = true;
+    this.elB1.style.display = 'none';
     this.elB1.srcObject = this.busB1Dest.stream;
+    document.body.appendChild(this.elB1);
 
     this.elA1 = document.createElement('audio') as SinkAudioElement;
     this.elA1.autoplay = true;
+    this.elA1.style.display = 'none';
     this.elA1.srcObject = this.busA1Dest.stream;
+    document.body.appendChild(this.elA1);
 
     await this.applyBusStates(buses);
     this.applyMixerStates(channels);
@@ -378,6 +444,9 @@ export class StudioAudioEngine {
   public applyMixerStates(channels: Record<MixerChannelId, MixerChannelState>) {
     this.currentChannels = channels;
     if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => { /* ignore */ });
+    }
     const now = this.ctx.currentTime;
     const anySolo = Object.values(channels).some((c) => c.solo);
 
@@ -418,11 +487,22 @@ export class StudioAudioEngine {
     this.dspToB1?.gain.setTargetAtTime(dspSendB1 ? 1 : 0, now, 0.008);
     this.dspToA1?.gain.setTargetAtTime(dspSendA1 ? 1 : 0, now, 0.008);
     this.dspToRec?.gain.setTargetAtTime(dspSendRec ? 1 : 0, now, 0.008);
+
+    // Ensure non-muted output sink elements stay playing after user gestures
+    if (this.elA1 && !this.elA1.muted && this.elA1.paused) {
+      this.elA1.play().catch(() => { /* ignore */ });
+    }
+    if (this.elB1 && !this.elB1.muted && this.elB1.paused) {
+      this.elB1.play().catch(() => { /* ignore */ });
+    }
   }
 
   public async applyBusStates(buses: Record<'B1' | 'A1' | 'REC', BusState>) {
     this.currentBuses = buses;
     if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      try { await this.ctx.resume(); } catch { /* ignore */ }
+    }
     const now = this.ctx.currentTime;
 
     const gB1 = buses.B1.muted ? 0 : dbToGain(buses.B1.gainDb);
@@ -451,21 +531,41 @@ export class StudioAudioEngine {
       }
     }
 
-    if (this.elA1) {
+    // A1 Headphone Monitor:
+    // Use direct ctx.destination for Default System Output (rock-solid & zero extra buffering latency!),
+    // and switch cleanly to <audio>.setSinkId() when a specific non-default output device is selected.
+    const useDirectDefaultA1 = !buses.A1.deviceId || buses.A1.deviceId === 'default';
+    if (useDirectDefaultA1) {
+      this.a1DirectOutGain?.gain.setTargetAtTime(1, now, 0.008);
+      if (this.elA1) {
+        this.elA1.muted = true;
+      }
+    } else if (this.elA1) {
+      this.a1DirectOutGain?.gain.setTargetAtTime(0, now, 0.008);
       this.elA1.muted = false;
-      if (buses.A1.deviceId && this.elA1.setSinkId) {
+      if (this.elA1.setSinkId) {
         try {
           await this.elA1.setSinkId(buses.A1.deviceId);
         } catch (err) {
-          console.warn('[AudioEngine] A1 setSinkId failed:', err);
+          console.warn('[AudioEngine] A1 setSinkId failed, falling back to default output:', err);
+          this.a1DirectOutGain?.gain.setTargetAtTime(1, now, 0.008);
+          this.elA1.muted = true;
+          return;
         }
       }
       try { await this.elA1.play(); } catch { /* ignore */ }
     }
   }
 
-  public async setPcMicInput(enabled: boolean, deviceId?: string): Promise<boolean> {
-    if (!this.ctx || !this.channels.pcMic) return false;
+  public async setPcMicInput(
+    enabled: boolean,
+    deviceId?: string
+  ): Promise<{ ok: boolean; deviceId?: string; label?: string; error?: string }> {
+    if (!this.ctx || !this.channels.pcMic) return { ok: false, error: 'Audio engine not ready' };
+    if (this.ctx.state === 'suspended') {
+      try { await this.ctx.resume(); } catch { /* ignore */ }
+    }
+
     if (this.pcMicSource) {
       try { this.pcMicSource.disconnect(); } catch { /* ignore */ }
       this.pcMicSource = null;
@@ -475,27 +575,65 @@ export class StudioAudioEngine {
       this.pcMicStream = null;
     }
 
-    if (!enabled) return true;
+    if (!enabled) return { ok: true };
 
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+    const cleanId = deviceId && deviceId !== 'default' ? deviceId : undefined;
+    // 3-tier constraint fallback: supports mono mics, stereo USB condensers, Bluetooth headsets & audio interfaces!
+    const attempts: MediaStreamConstraints[] = [
+      {
         audio: {
-          deviceId: deviceId ? { exact: deviceId } : undefined,
+          ...(cleanId ? { deviceId: { exact: cleanId } } : {}),
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
-          channelCount: 1,
         },
         video: false,
-      });
-      this.pcMicStream = stream;
-      this.pcMicSource = this.ctx.createMediaStreamSource(stream);
-      this.pcMicSource.connect(this.channels.pcMic.inputGain);
-      return true;
-    } catch (err) {
-      console.error('[AudioEngine] PC Mic open error:', err);
-      return false;
+      },
+      {
+        audio: {
+          ...(cleanId ? { deviceId: { ideal: cleanId } } : {}),
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+        video: false,
+      },
+      { audio: true, video: false },
+    ];
+
+    let stream: MediaStream | null = null;
+    let lastErr = '';
+    for (const constraints of attempts) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (stream && stream.getAudioTracks().length > 0) break;
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : String(err);
+      }
     }
+
+    if (!stream || stream.getAudioTracks().length === 0) {
+      console.error('[AudioEngine] PC Mic open error:', lastErr);
+      return { ok: false, error: lastErr || 'Mikrofon açılamadı' };
+    }
+
+    const track = stream.getAudioTracks()[0];
+    track.enabled = true;
+    const settings = track.getSettings ? track.getSettings() : {};
+
+    this.pcMicStream = stream;
+    this.pcMicSource = this.ctx.createMediaStreamSource(stream);
+    this.pcMicSource.connect(this.channels.pcMic.inputGain);
+
+    // Re-apply current mixer & bus states so A1/B1/DSP routes are guaranteed live immediately
+    if (this.currentChannels) this.applyMixerStates(this.currentChannels);
+    if (this.currentBuses) await this.applyBusStates(this.currentBuses);
+
+    return {
+      ok: true,
+      deviceId: settings.deviceId || deviceId || '',
+      label: track.label || '',
+    };
   }
 
   public async setSystemAudioInput(enabled: boolean): Promise<boolean> {
@@ -562,9 +700,17 @@ export class StudioAudioEngine {
         .filter((d) => d.kind === 'audioinput' || d.kind === 'audiooutput')
         .map((d) => ({
           deviceId: d.deviceId,
-          label: d.label || (d.kind === 'audioinput' ? 'Mikrofon' : 'Çıkış Cihazı'),
+          label:
+            d.label ||
+            (d.kind === 'audioinput'
+              ? d.deviceId === 'default'
+                ? 'Varsayılan Mikrofon'
+                : 'Mikrofon'
+              : d.deviceId === 'default'
+                ? 'Varsayılan Hoparlör / Kulaklık'
+                : 'Çıkış Cihazı'),
           kind: d.kind as 'audioinput' | 'audiooutput',
-          isVbCable: /cable\s*input|vb-audio|virtual\s*cable/i.test(d.label),
+          isVbCable: /cable\s*(input|output)|vb-audio|virtual\s*cable/i.test(d.label),
         }));
     } catch {
       return [];
@@ -601,11 +747,118 @@ export class StudioAudioEngine {
     for (const cb of this.telemetryListeners) cb(snap);
   }
 
+  public isRecording() {
+    return this.recordingActive;
+  }
+
+  public getRecordingDurationSec(): number {
+    if (!this.recordingActive) return 0;
+    return Math.max(0, (Date.now() - this.recStartTimeMs) / 1000);
+  }
+
+  public startRecording(dualRawAndProcessed = false): boolean {
+    if (!this.initialized || !this.recProcessedTap) return false;
+    if (this.recordingActive) return true;
+    this.recProcChunksL = [];
+    this.recProcChunksR = [];
+    this.recRawChunksL = [];
+    this.recRawChunksR = [];
+    this.recordingDual = dualRawAndProcessed;
+    this.recordingActive = true;
+    this.recStartTimeMs = Date.now();
+    this.recProcessedTap.port.postMessage({ type: 'start' });
+    if (dualRawAndProcessed && this.recRawTap) {
+      this.recRawTap.port.postMessage({ type: 'start' });
+    }
+    return true;
+  }
+
+  public async stopRecording(): Promise<{
+    processed: { left: Float32Array; right: Float32Array; sampleRate: number; durationSec: number };
+    raw?: { left: Float32Array; right: Float32Array; sampleRate: number; durationSec: number };
+  }> {
+    const sr = this.getSampleRate();
+    if (!this.recordingActive) {
+      return { processed: { left: new Float32Array(0), right: new Float32Array(0), sampleRate: sr, durationSec: 0 } };
+    }
+    this.recordingActive = false;
+
+    const waits: Promise<void>[] = [];
+    if (this.recProcessedTap) {
+      waits.push(
+        new Promise<void>((resolve) => {
+          this.recProcStopResolve = resolve;
+          setTimeout(resolve, 250);
+          this.recProcessedTap!.port.postMessage({ type: 'stop' });
+        })
+      );
+    }
+    if (this.recordingDual && this.recRawTap) {
+      waits.push(
+        new Promise<void>((resolve) => {
+          this.recRawStopResolve = resolve;
+          setTimeout(resolve, 250);
+          this.recRawTap!.port.postMessage({ type: 'stop' });
+        })
+      );
+    }
+    await Promise.all(waits);
+
+    const merge = (chunks: Float32Array[]) => {
+      let total = 0;
+      for (const c of chunks) total += c.length;
+      const out = new Float32Array(total);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.length;
+      }
+      return out;
+    };
+
+    const procL = merge(this.recProcChunksL);
+    const procR = merge(this.recProcChunksR);
+    this.recProcChunksL = [];
+    this.recProcChunksR = [];
+
+    const result: {
+      processed: { left: Float32Array; right: Float32Array; sampleRate: number; durationSec: number };
+      raw?: { left: Float32Array; right: Float32Array; sampleRate: number; durationSec: number };
+    } = {
+      processed: {
+        left: procL,
+        right: procR,
+        sampleRate: sr,
+        durationSec: procL.length / sr,
+      },
+    };
+
+    if (this.recordingDual && this.recRawChunksL.length > 0) {
+      const rawL = merge(this.recRawChunksL);
+      const rawR = merge(this.recRawChunksR);
+      result.raw = {
+        left: rawL,
+        right: rawR,
+        sampleRate: sr,
+        durationSec: rawL.length / sr,
+      };
+    }
+    this.recRawChunksL = [];
+    this.recRawChunksR = [];
+    return result;
+  }
+
+  public getAudioContext(): AudioContext | null {
+    return this.ctx;
+  }
+
   public destroy() {
     if (this.meterTimer !== null) clearInterval(this.meterTimer);
     this.toggleTestTone(false);
     this.pcMicStream?.getTracks().forEach((t) => t.stop());
     this.systemStream?.getTracks().forEach((t) => t.stop());
+    try { this.elB1?.remove(); } catch { /* ignore */ }
+    try { this.elA1?.remove(); } catch { /* ignore */ }
     try { this.ctx?.close(); } catch { /* ignore */ }
     this.initialized = false;
   }

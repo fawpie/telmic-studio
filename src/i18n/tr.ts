@@ -446,5 +446,47 @@ export const TR_TRANSLATIONS: TranslationBundle = {
       whenToUse: 'Zincirin en sonunda DAİMA AÇIK bırak! Karşı tarafın kulaklarını ve kayıt kaliteni koruyan emniyet kemeridir.',
       techDetail: 'Öngörülü (lookahead, 0–5 ms tampon) brickwall sınırlayıcı. Ani zirveleri kırpmadan önce kazancı yumuşakça düşürür.',
     },
+    'app.tray': {
+      title: 'Arka Plana Al (Sistem Tepsisi)',
+      summary: 'Pencereyi gizleyip uygulamayı Windows sağ alt simge tepsisinde arka planda çalıştırır; oyunlarda ve OBS\'te mikrofonun kesilmez.',
+      whenToUse: 'Oyun oynarken, yayın yaparken veya kayıt sırasında ekranında pencere kalabalığı istemediğinde tıkla. Kapatma (X) tuşu da varsayılan olarak buraya küçültür.',
+      techDetail: 'Electron Tray + disable-renderer-backgrounding sayesinde pencere gizliyken bile AudioWorklet ve ADB/TCP ses hattı tam hızda çalışır.',
+    },
+    'editor.recFormat': {
+      title: 'Kayıt Formatı Seçici',
+      summary: 'Aldığın ses kayıtlarının hangi dosya formatında (WAV 24-bit, FLAC, MP3, M4A, OGG, OPUS vb.) kaydedileceğini belirler.',
+      whenToUse: 'Kurgu ve en yüksek kalite için WAV 24-bit veya FLAC; hemen paylaşmak için MP3 320 kbps veya M4A seç.',
+      techDetail: 'AudioWorklet REC tap hattından alınan kayıpsız 32-bit Float PCM verisi durdurulduğu anda dahili FFmpeg motoruyla seçili formata kodlanır.',
+    },
+    'editor.dualRec': {
+      title: 'Çift Kayıt (Ham + Efektli Aynı Anda)',
+      summary: 'Aynı anda hem DSP efektli temiz sesini hem de hiç dokunulmamış ham mikrofon kaydını iki ayrı kanala kaydeder.',
+      whenToUse: 'Önemli YouTube/Podcast kayıtlarında mutlaka aç! Bir efekti fazla kaçırsan bile ham yedekten sonradan tekrar düzenleyebilirsin.',
+      techDetail: 'İki bağımsız TelMicRecorderTap AudioWorklet düğümü (dspInputSum + busRecMaster) senkron olarak çalışır.',
+    },
+    'editor.aiClean': {
+      title: 'DeepFilterNet3 48 kHz Offline AI Temizleme',
+      summary: 'Seçili klibi veya işaretli bölgeyi DeepFilterNet3 yapay zeka motorundan geçirerek fan, uğultu ve tıklamaları sonradan tertemiz siler.',
+      whenToUse: 'Dışarıdan getirdiğin gürültülü bir kaydı veya MP4 videosundan çıkardığın sesi stüdyo kalitesine temizlemek için kullan.',
+      techDetail: 'Tarayıcı/Renderer içinde 48 kHz WASM SIMD DeepFilterNet3 çalıştırır ve 1440 örnek (30 ms) grup gecikmesini otomatik hizalar.',
+    },
+    'editor.applyLiveDsp': {
+      title: 'Canlı Stüdyo DSP Zincirini Uygula',
+      summary: 'Mikser & DSP sekmesinde ayarladığın EQ, Kompresör, De-Esser, Gate ve AI filtresinin tamamını seçili klibe uygular.',
+      whenToUse: 'Ham kayda veya dışarıdan eklediğin bir sese kendi stüdyo profilini tek tıkla kazımak için kullan.',
+      techDetail: 'Aktif `DspChainConfig` sırasına göre tüm RBJ biquad, yumuşak diz kompresör, de-esser ve DeepFilterNet3 aşamalarını offline işler.',
+    },
+    'editor.silenceCut': {
+      title: 'Akıllı Sessizlik Kesici (YouTube Jump-Cut)',
+      summary: 'Konuşma aralarındaki gereksiz uzun sessizlikleri ve duraksamaları otomatik tespit edip pürüzsüzce keser.',
+      whenToUse: 'YouTube anlatım veya podcast kayıtlarını hızlandırmak ve nefes boşluklarını temizlemek için harikadır.',
+      techDetail: '10 ms RMS penceresiyle eşik altındaki blokları belirler, `Pad` payını korur ve birleştirme noktalarına 12 ms kosinüs crossfade uygular.',
+    },
+    'editor.extractToEditor': {
+      title: 'Videonun Sesini Doğrudan Editöre Yükle',
+      summary: 'Seçtiğin MP4/MKV/MOV videosunun sesini anında çıkarıp çok kanallı zaman çizelgesine ekler.',
+      whenToUse: 'Bir videonun sesini yapay zeka ile temizleyip EQ/Kompresör yaptıktan sonra "MP4\'e Ekle" ile geri videoya gömmek için kullan.',
+      techDetail: 'FFmpeg `-vn -f f32le` akışıyla video dosyasından doğrudan 48 kHz Stereo Float32 PCM çözer.',
+    },
   },
 };
