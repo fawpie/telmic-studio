@@ -45,6 +45,9 @@ fs.writeFileSync(
 
 fs.cpSync(path.join(root, 'dist'), path.join(appResDir, 'dist'), { recursive: true });
 fs.cpSync(path.join(root, 'dist-electron'), path.join(appResDir, 'dist-electron'), { recursive: true });
+if (fs.existsSync(path.join(root, 'build'))) {
+  fs.cpSync(path.join(root, 'build'), path.join(appResDir, 'build'), { recursive: true });
+}
 
 // Bundle self-contained ADB platform-tools (so users don't need Android SDK installed!)
 const adbSrcDir = path.join(root, 'resources', 'platform-tools');

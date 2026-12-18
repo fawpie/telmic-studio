@@ -33,10 +33,10 @@
 
 ## Quick Start (Prebuilt Release)
 
-1. Download the latest release assets from **[Releases](https://github.com/fawpie/telmic-studio/releases)**:
-   - `TelMic-Studio-v1.0.0-win-x64-portable.zip` (Windows Desktop App — includes bundled ADB & Android APK)
-   - `TelMicStudio-v1.0.0.apk` (standalone Android companion APK, also included inside the Windows zip)
-2. Extract the Windows zip and launch **`TelMic Studio.exe`**.
+1. Download the latest release from **[Releases](https://github.com/fawpie/telmic-studio/releases)**:
+   - **`TelMic-Studio-Setup-1.0.0.exe`** — Windows x64 Setup Installer (recommended — includes bundled ADB, DeepFilterNet3 AI, RNNoise, and Android APK; installs Start Menu & Desktop shortcuts)
+   - **`TelMicStudio-v1.0.0.apk`** — standalone Android companion APK (also bundled inside the Windows installer for 1-click USB install)
+2. Run **`TelMic-Studio-Setup-1.0.0.exe`** and launch **TelMic Studio**.
 3. **(Optional, for Discord / OBS / Games):** Install the free **[VB-CABLE Virtual Audio Device](https://vb-audio.com/Cable/)**. TelMic Studio automatically detects `CABLE Input` for Bus **B1** — then select **`CABLE Output`** as your microphone inside Discord, OBS, or games.
 4. **Connect your Android phone:**
    - **USB (Recommended — lowest latency):** Enable *USB Debugging* on your Android phone, plug in via USB, open the **Phone Connect** tab in TelMic Studio, and click **Install & Launch APK** (or sideload `TelMicStudio-v1.0.0.apk`).
@@ -62,11 +62,12 @@ npm start
 
 > `npm run build` automatically compiles Electron (`dist-electron/`), bundles the React + Vite frontend (`dist/`), and copies the `DeepFilterNet3` (`df_bg.wasm`) and `RNNoise` (`rnnoise.wasm`) WebAssembly engines from `node_modules` into `public/worklets/` and `dist/worklets/`.
 
-### Package Standalone Windows Portable Build
+### Package Windows Installer (`.exe`) & Portable Build
 ```bash
 # Optionally place Android platform-tools (adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll)
 # in resources/platform-tools/ and built APK in dist-apk/TelMicStudio.apk first.
-npm run package:win
+npm run package:win        # Portable folder
+npm run package:installer  # Windows Setup .exe (requires Inno Setup 6)
 ```
 
 ### Android Companion APK

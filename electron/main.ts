@@ -19,6 +19,19 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
+function resolveAppIcon(): string | undefined {
+  const candidates = [
+    path.join(__dirname, '../build/icon.ico'),
+    path.join(__dirname, '../build/icon.png'),
+    path.resolve('build/icon.ico'),
+    path.resolve('build/icon.png'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return undefined;
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1420,
@@ -27,6 +40,7 @@ function createMainWindow() {
     minHeight: 560,
     backgroundColor: '#0e1013',
     title: 'TelMic Studio',
+    icon: resolveAppIcon(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
