@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.TelMicStudio" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0A0C11</item>
+        <item name="android:statusBarColor">#0A0C11</item>
+        <item name="android:navigationBarColor">#0A0C11</item>
+        <item name="android:colorPrimary">#38BDF8</item>
+        <item name="android:colorAccent">#10B981</item>
+    </style>
+</resources>

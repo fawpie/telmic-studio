@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build outputs & packaged binaries
+dist/
+dist-electron/
+dist-apk/
+release/
+
+# Auto-copied WASM runtime binaries (copied automatically from node_modules by npm run build)
+public/worklets/deepfilternet/
+public/worklets/rnnoise/
+
+# Local third-party Windows binary tools (bundled into Release archives, not committed to Git)
+resources/
+
+# Android Gradle build & local SDK config
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/build/
+android/local.properties
+android/captures/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

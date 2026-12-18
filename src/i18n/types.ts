@@ -1,0 +1,217 @@
+export interface SmartTipEntry {
+  title: string;
+  summary: string;
+  whenToUse: string;
+  techDetail: string;
+}
+
+export interface TranslationBundle {
+  appName: string;
+  tagline: string;
+  tabs: {
+    studio: string;
+    phone: string;
+    editor: string;
+    settings: string;
+  };
+  topBar: {
+    easyMode: string;
+    proMode: string;
+    presets: string;
+    savePreset: string;
+    masterBypass: string;
+    active: string;
+    bypassed: string;
+    phoneConnected: string;
+    phoneDisconnected: string;
+    vbCableOk: string;
+    vbCableMissing: string;
+    startAudio: string;
+    audioRunning: string;
+    tooltipsOn: string;
+    tooltipsOff: string;
+    abCompare: string;
+  };
+  mixer: {
+    title: string;
+    inputs: string;
+    outputs: string;
+    channels: {
+      phone: string;
+      phoneSub: string;
+      pcMic: string;
+      pcMicSub: string;
+      system: string;
+      systemSub: string;
+      soundboard: string;
+      soundboardSub: string;
+    };
+    buses: {
+      B1: string;
+      B1Sub: string;
+      A1: string;
+      A1Sub: string;
+      REC: string;
+      RECSub: string;
+    };
+    enableInput: string;
+    disableInput: string;
+    dsp: string;
+    mute: string;
+    solo: string;
+    selectDevice: string;
+    noVbCableShort: string;
+    setupVbCable: string;
+    phase4Note: string;
+    testTone: string;
+    lufs: string;
+  };
+  dsp: {
+    rackTitle: string;
+    easyTitle: string;
+    easySubtitle: string;
+    dragHint: string;
+    resetModule: string;
+    modules: {
+      aiNoise: string;
+      noiseGate: string;
+      parametricEq: string;
+      graphicEq: string;
+      deEsser: string;
+      compressor: string;
+      agc: string;
+      pitchFormant: string;
+      reverbDelay: string;
+      stereoPan: string;
+      limiter: string;
+    };
+    easyCards: {
+      noiseClean: string;
+      voiceTone: string;
+      clarityPresence: string;
+      volumeControl: string;
+      sibilance: string;
+      funFx: string;
+    };
+    eq: {
+      preGain: string;
+      addBand: string;
+      resetFlat: string;
+      dragHelp: string;
+      filterTypes: Record<string, string>;
+      freq: string;
+      gain: string;
+      q: string;
+      active: string;
+      graphicHint: string;
+    };
+    params: {
+      strength: string;
+      voicePreserve: string;
+      vadSensitivity: string;
+      highPassHz: string;
+      deClickStrength: string;
+      deClickSensitivity: string;
+      threshold: string;
+      attack: string;
+      hold: string;
+      release: string;
+      rangeFloor: string;
+      hysteresis: string;
+      frequency: string;
+      bandwidth: string;
+      maxReduction: string;
+      listenSibilance: string;
+      ratio: string;
+      knee: string;
+      makeup: string;
+      targetLufs: string;
+      maxBoost: string;
+      speed: string;
+      pitch: string;
+      formant: string;
+      mix: string;
+      reverbMix: string;
+      roomSize: string;
+      damping: string;
+      delayMix: string;
+      delayTime: string;
+      delayFeedback: string;
+      pan: string;
+      width: string;
+      monoSum: string;
+      ceiling: string;
+      lookahead: string;
+    };
+    rnnoiseBadgeOn: string;
+    rnnoiseBadgeFallback: string;
+    gateOpen: string;
+    gateClosed: string;
+  };
+  phone: {
+    title: string;
+    subtitle: string;
+    usbCardTitle: string;
+    usbCardDesc: string;
+    wifiCardTitle: string;
+    wifiCardDesc: string;
+    adbDevicesTitle: string;
+    noAdbDevices: string;
+    adbNotFound: string;
+    refreshAdb: string;
+    launchOnPhone: string;
+    copyUrl: string;
+    copied: string;
+    jitterTitle: string;
+    jitterDesc: string;
+    connectedNow: string;
+    waitingPhone: string;
+    phase2Banner: string;
+    wifiCertTip: string;
+    statusTransport: string;
+    statusLatency: string;
+    statusPackets: string;
+    statusJitter: string;
+    statusXruns: string;
+  };
+  vbWizard: {
+    title: string;
+    subtitle: string;
+    detectedBanner: string;
+    missingBanner: string;
+    step1Title: string;
+    step1Desc: string;
+    step2Title: string;
+    step2Desc: string;
+    step3Title: string;
+    step3Desc: string;
+    downloadBtn: string;
+    openSoundBtn: string;
+    refreshDevicesBtn: string;
+    closeBtn: string;
+  };
+  editorPreview: {
+    title: string;
+    subtitle: string;
+    badge: string;
+    features: string[];
+  };
+  settings: {
+    title: string;
+    language: string;
+    guideLevel: string;
+    guideTooltipToggle: string;
+    guideBottomBarToggle: string;
+    audioEngineInfo: string;
+    sampleRate: string;
+    refreshAudioDevices: string;
+    openVbWizard: string;
+  };
+  guideBar: {
+    idle: string;
+    whenLabel: string;
+    techLabel: string;
+    shiftHint: string;
+  };
+  tips: Record<string, SmartTipEntry>;
+}
